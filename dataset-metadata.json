@@ -1,0 +1,7 @@
+{
+  "title": "OpenClaw Example Images",
+  "description": "Imagens de exemplo para geracao de video com SVD",
+  "keywords": ["image", "video", "svd", "cogvideo"],
+  "author": "codebameraziel",
+  "license": "apache-2.0"
+}
