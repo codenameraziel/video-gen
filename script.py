@@ -10,19 +10,21 @@ OUTPUT_FILE = "generated_video.mp4"
 print(f"[CogVideoX] Generating ocean boat video...")
 print(f"[CogVideoX] Prompt: {PROMPT}")
 
+# Usar torch_dtype='auto' e enable_model_cpu_offload() para economizar VRAM
 pipe = CogVideoXPipeline.from_pretrained(
     "THUDM/CogVideoX-2b",
     torch_dtype=torch.float16,
 )
 
+# Ativar offload para CPU quando não usar GPU
 pipe.enable_model_cpu_offload()
 
-# Reduzir para 12 steps (menos VRAM, ainda qualidade bom)
-print(f"[CogVideoX] Generating video at 640x480 (480p, 8fps, 12 steps)...")
+# 640x480, 8 steps, guidance 6.0
+print(f"[CogVideoX] Generating video at 640x480 (480p, 8fps, 8 steps)...")
 video_frames = pipe(
     prompt=PROMPT,
     num_videos_per_prompt=1,
-    num_inference_steps=12,
+    num_inference_steps=8,
     guidance_scale=6.0,
 ).frames[0]
 
