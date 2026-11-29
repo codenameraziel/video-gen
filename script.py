@@ -17,13 +17,12 @@ pipe = CogVideoXPipeline.from_pretrained(
 
 pipe.enable_model_cpu_offload()
 
-# 640x480 resolution, 20 steps (o que funcionou no T1)
-# 8 FPS, guidance 6.0
-print(f"[CogVideoX] Generating video at 640x480 (480p, 8fps, 20 steps)...")
+# Reduzir para 12 steps (menos VRAM, ainda qualidade bom)
+print(f"[CogVideoX] Generating video at 640x480 (480p, 8fps, 12 steps)...")
 video_frames = pipe(
     prompt=PROMPT,
     num_videos_per_prompt=1,
-    num_inference_steps=20,
+    num_inference_steps=12,
     guidance_scale=6.0,
 ).frames[0]
 
