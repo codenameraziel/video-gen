@@ -1,5 +1,5 @@
 import torch
-from diffusers import CogVideoXPipeline
+from diffusers import StableVideoDiffusionPipeline
 from diffusers.utils import export_to_video
 import os
 
@@ -7,27 +7,28 @@ import os
 PROMPT = os.environ.get("VIDEO_PROMPT", "A cute small wooden boat sailing on calm ocean waves, sunny day, cinematic lighting, 4k")
 OUTPUT_FILE = "generated_video.mp4"
 
-print(f"[CogVideoX] Generating ocean boat video...")
-print(f"[CogVideoX] Prompt: {PROMPT}")
+print(f"[AnimateDiff LCM] Generating ocean boat video...")
+print(f"[AnimateDiff LCM] Prompt: {PROMPT}")
 
-# Usar torch_dtype='auto' e enable_model_cpu_offload() para economizar VRAM
-pipe = CogVideoXPipeline.from_pretrained(
-    "THUDM/CogVideoX-2b",
+# SVD pipeline with CPU offload (same that worked before)
+pipe = StableVideoDiffusionPipeline.from_pretrained(
+    "stabilityai/stable-video-diffusion-img2img",
     torch_dtype=torch.float16,
+    variant="fp16",
 )
 
-# Ativar offload para CPU quando não usar GPU
 pipe.enable_model_cpu_offload()
 
-# 640x480, 8 steps, guidance 6.0
-print(f"[CogVideoX] Generating video at 640x480 (480p, 8fps, 8 steps)...")
+# Use same parameters as the successful boat_ocean run (24 frames, 12 steps, guidance 3.5)
+print(f"[AnimateDiff LCM] Generating video at 640x480 (480p, 8fps, 12 steps, guidance 3.5)...")
 video_frames = pipe(
     prompt=PROMPT,
-    num_videos_per_prompt=1,
-    num_inference_steps=8,
-    guidance_scale=6.0,
+    num_inference_steps=12,
+    guidance_scale=3.5,
+    height=480,
+    width=640,
 ).frames[0]
 
-print(f"[CogVideoX] Saving video...")
+print(f"[AnimateDiff LCM] Saving video...")
 export_to_video(video_frames, OUTPUT_FILE, fps=8)
-print("[CogVideoX] Done! ✅")
+print("[AnimateDiff LCM] Done! ✅")
