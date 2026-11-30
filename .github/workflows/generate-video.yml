@@ -3,6 +3,15 @@ name: 🤖 Generate Video
 on:
   issues:
     types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: 'Video prompt'
+        required: true
+      resolution:
+        description: 'Resolution (e.g., 480x360)'
+        required: false
+        default: '480x360'
 
 jobs:
   generate:
@@ -22,8 +31,9 @@ jobs:
       run: |
         pip install -q diffusers transformers accelerate einops
         
-    - name: Extract prompt from issue
-      id: extract
+    - name: Get prompt from issue (if exists)
+      if: ${{ github.event_name == 'issues' }}
+      id: issue
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
@@ -31,39 +41,55 @@ jobs:
         PROMPT=$(echo "$ISSUE_BODY" | grep -i "Prompt:" | sed 's/Prompt://i' | head -1 | xargs)
         RESOLUTION=$(echo "$ISSUE_BODY" | grep -i "Resolução:" | sed 's/Resolução://i' | head -1 | xargs)
         RESOLUTION=${RESOLUTION:-480x360}
-        
         echo "prompt=$PROMPT" >> $GITHUB_OUTPUT
         echo "resolution=$RESOLUTION" >> $GITHUB_OUTPUT
         
+    - name: Use workflow_dispatch inputs (fallback)
+      if: ${{ github.event_name == 'workflow_dispatch' }}
+      id: dispatch
+      run: |
+        echo "prompt=${{ github.event.inputs.prompt }}" >> $GITHUB_OUTPUT
+        echo "resolution=${{ github.event.inputs.resolution }}" >> $GITHUB_OUTPUT
+        
+    - name: Get final prompt
+      id: final
+      run: |
+        echo "prompt=${{ steps.issues.outputs.prompt || steps.dispatch.outputs.prompt }}" >> $GITHUB_OUTPUT
+        echo "resolution=${{ steps.issues.outputs.resolution || steps.dispatch.outputs.resolution }}" >> $GITHUB_OUTPUT
+        
     - name: Generate Video
       env:
-        PROMPT: ${{ steps.extract.outputs.prompt }}
-        RESOLUTION: ${{ steps.extract.outputs.resolution }}
+        PROMPT: ${{ steps.final.outputs.prompt }}
+        RESOLUTION: ${{ steps.final.outputs.resolution }}
+        ISSUE_NUMBER: ${{ github.event_name == 'issues' && github.event.issue.number || 'manual' }}
       run: |
+        echo "Prompt: $PROMPT"
+        echo "Resolution: $RESOLUTION"
         python3 generate_video_workflow.py
         
     - name: Upload Video as Release Asset
       uses: softprops/action-gh-release@v2
       with:
         files: video_*.mp4
-        tag_name: video-${{ github.run_number }}-${{ steps.extract.outputs.prompt | truncate(30) }}
+        tag_name: video-${{ github.run_number }}
         name: Video ${{ github.run_number }}
         body: |
           ## 🎥 Video Generated
-          **Prompt:** ${{ steps.extract.outputs.prompt }}
-          **Resolution:** ${{ steps.extract.outputs.resolution }}
+          **Prompt:** ${{ steps.final.outputs.prompt }}
+          **Resolution:** ${{ steps.final.outputs.resolution }}
           
           Download the video below!
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         
     - name: Comment Issue - Success
+      if: ${{ github.event_name == 'issues' }}
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        RELEASE_URL="https://github.com/codenameraziel/video-gen/releases/tag/video-${{ github.run_number }}-${{ steps.extract.outputs.prompt | truncate(30) }}"
+        RELEASE_TAG="video-${{ github.run_number }}"
         curl -s -X POST \
           -H "Authorization: Bearer $GH_TOKEN" \
           -H "Accept: application/vnd.github+json" \
-          -d "{\"body\":\"## 🎥\\n\\nVídeo gerado com sucesso!\\n\\n**Prompt:** ${{ steps.extract.outputs.prompt }}\\n\\n[📥 Download]($RELEASE_URL)\\n\\n---\\n_Auto-gerado pelo OpenClaw_🤖\"}" \
+          -d "{\"body\":\"## 🎥\\n\\nVídeo gerado com sucesso!\\n\\n**Prompt:** ${{ steps.final.outputs.prompt }}\\n\\n[📥 Download](https://github.com/codenameraziel/video-gen/releases/tag/$RELEASE_TAG)\\n\\n---\\n_Auto-gerado pelo OpenClaw_🤖\"}" \
           https://api.github.com/repos/codenameraziel/video-gen/issues/${{ github.event.issue.number }}/comments
