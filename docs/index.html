@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦞 OpenClaw Video Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 100%);
+            color: #e8e8f0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { 
+            text-align: center; 
+            padding: 40px 20px;
+            border-bottom: 2px solid #ff4d4d;
+            margin-bottom: 30px;
+        }
+        h1 { 
+            font-size: 2.5rem; 
+            background: linear-gradient(90deg, #ff4d4d, #ffcc00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .subtitle { color: #888; font-size: 1.1rem; }
+        .stats { 
+            display: flex; 
+            gap: 20px; 
+            justify-content: center; 
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        .stat { 
+            background: rgba(255,77,77,0.1);
+            border: 1px solid #ff4d4d;
+            border-radius: 12px;
+            padding: 15px 25px;
+            text-align: center;
+        }
+        .stat-number { font-size: 2rem; font-weight: bold; color: #ff4d4d; }
+        .stat-label { font-size: 0.9rem; color: #aaa; }
+        .video-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .video-card { 
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,77,77,0.3);
+            border-radius: 16px;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(255,77,77,0.2);
+        }
+        .video-thumb { 
+            width: 100%; 
+            aspect-ratio: 16/9;
+            background: linear-gradient(135deg, #1a1a3e 0%, #0f0f23 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .video-thumb::before {
+            content: "▶";
+            font-size: 3rem;
+            color: #ff4d4d;
+            opacity: 0.8;
+        }
+        .video-info { padding: 20px; }
+        .video-title { 
+            font-size: 1.1rem; 
+            font-weight: 600;
+            margin-bottom: 12px;
+            line-height: 1.4;
+        }
+        .video-meta { 
+            display: flex; 
+            gap: 15px; 
+            font-size: 0.85rem; 
+            color: #888;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .video-meta span { display: flex; align-items: center; gap: 5px; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .status-pending { background: #ffcc0033; color: #ffcc00; border: 1px solid #ffcc00; }
+        .status-completed { background: #00cc6633; color: #00cc66; border: 1px solid #00cc66; }
+        .status-processing { background: #4d9fff33; color: #4d9fff; border: 1px solid #4d9fff; }
+        .btn { 
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-decoration: none;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary { 
+            background: linear-gradient(90deg, #ff4d4d, #ff6b6b);
+            color: white;
+        }
+        .btn-primary:hover { transform: scale(1.02); box-shadow: 0 4px 20px rgba(255,77,77,0.4); }
+        .btn-secondary { 
+            background: rgba(255,255,255,0.1);
+            color: #e8e8f0;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .btn-secondary:hover { background: rgba(255,255,255,0.2); }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .video-player { width: 100%; margin-top: 15px; display: none; }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        .empty-state svg { width: 80px; height: 80px; margin-bottom: 20px; opacity: 0.5; }
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #555;
+            font-size: 0.85rem;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            margin-top: 40px;
+        }
+        @media (max-width: 600px) {
+            .video-grid { grid-template-columns: 1fr; }
+            h1 { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🦞 OpenClaw Video Dashboard</h1>
+            <p class="subtitle">Sistema automatizado de geração de vídeos com CogVideoX-2b</p>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-number">1</div>
+                    <div class="stat-label">Vídeos Gerados</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number">0</div>
+                    <div class="stat-label">Concluídos</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number">1</div>
+                    <div class="stat-label">Pendentes</div>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="video-grid">
+
+                <div class="video-card">
+                    <div class="video-thumb" onclick="toggleVideo(1)">
+                        <span class="status-badge status-pending">pending</span>
+                    </div>
+                    <div class="video-info">
+                        <h3 class="video-title">um barco a vela navegando no oceano azul, ondas suaves, céu limpo, estilo cinema...</h3>
+                        <div class="video-meta">
+                            <span>📐 480x360</span>
+                            <span>📅 2026-11-29</span>
+                            <span>#1</span>
+                        </div>
+                        <div class="btn-group">
+                            <a href="https://colab.research.google.com/github/codenameraziel/video-gen/blob/main/cogvideox_boat_colab.ipynb" target="_blank" class="btn btn-primary">
+                                🚀 Abrir no Colab
+                            </a>
+                            <a href="https://github.com/codenameraziel/video-gen/issues/5" target="_blank" class="btn btn-secondary">🐙 Issue GitHub</a>
+                            
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <footer>
+            <p>🦞 Powered by OpenClaw + CogVideoX-2b + Google Colab</p>
+            <p>Última atualização: 29/11/2026 23:53</p>
+        </footer>
+    </div>
+
+    <script>
+        function toggleVideo(id) {
+            // Futuro: expandir para mostrar player
+            console.log('Video ' + id + ' clicked');
+        }
+        
+        // Atualizar a cada 30 segundos
+        setInterval(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

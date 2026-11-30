@@ -1,0 +1,14 @@
+{
+  "videos": [
+    {
+      "id": 1,
+      "prompt": "um barco a vela navegando no oceano azul, ondas suaves, c\u00e9u limpo, estilo cinematogr\u00e1fico, 4k, ilumina\u00e7\u00e3o dourada do p\u00f4r do sol",
+      "colab_url": "https://colab.research.google.com/github/codenameraziel/video-gen/blob/main/cogvideox_boat_colab.ipynb",
+      "resolution": "480x360",
+      "image": null,
+      "issue_url": "https://github.com/codenameraziel/video-gen/issues/5",
+      "created_at": "2026-11-29T23:53:01.042269",
+      "status": "pending"
+    }
+  ]
+}
