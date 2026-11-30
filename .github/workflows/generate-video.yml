@@ -3,30 +3,15 @@ name: 🤖 Generate Video
 on:
   issues:
     types: [opened, labeled]
-  pull_request:
-    types: [opened, labeled]
 
 jobs:
   generate:
-    if: contains(github.event.issue.body, 'Prompt:') || contains(github.event.issue.body, 'prompt:')
-    
     runs-on: ubuntu-latest
     
     steps:
     - name: Checkout
       uses: actions/checkout@v4
       
-    - name: Extract prompt
-      id: extract
-      run: |
-        PROMPT=$(echo "${{ github.event.issue.body }}" | grep -i "Prompt:" | sed 's/Prompt://i' | xargs)
-        if [ -z "$PROMPT" ]; then
-          PROMPT=$(echo "${{ github.event.issue.body }}" | grep -i "prompt:" | sed 's/prompt://i' | xargs)
-        fi
-        echo "prompt=$PROMPT" >> $GITHUB_OUTPUT
-        RESOLUTION=$(echo "${{ github.event.issue.body }}" | grep -i "Resolução:" | sed 's/Resolução://i' | xargs)
-        echo "resolution=${RESOLUTION:-480x360}" >> $GITHUB_OUTPUT
-        
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
@@ -37,67 +22,48 @@ jobs:
       run: |
         pip install -q diffusers transformers accelerate einops
         
-    - name: Generate Video
+    - name: Extract prompt from issue
+      id: extract
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        python3 << 'PYSCRIPT'
-import os
-import sys
-from datetime import datetime
-from diffusers import CogVideoXPipeline
-from diffusers.utils import export_to_video
-
-prompt = os.environ.get('INPUT_PROMPT', os.environ.get('PROMPT', 'Barco no oceano'))
-resolution = os.environ.get('INPUT_RESOLUTION', os.environ.get('RESOLUTION', '480x360'))
-width, height = [int(x) for x in resolution.split('x')]
-
-OUTPUT = f"video_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
-
-pipe = CogVideoXPipeline.from_pretrained(
-    "THUDM/CogVideoX-2b",
-    torch_dtype=torch.float16,
-)
-pipe.enable_model_cpu_offload()
-
-video = pipe(
-    prompt=prompt,
-    num_inference_steps=12,
-    guidance_scale=6.0,
-    height=height,
-    width=width
-).frames[0]
-
-export_to_video(video, OUTPUT, fps=8)
-print(f"Generated: {OUTPUT}")
-PYSCRIPT
-      
-    - name: Upload Video
-      uses: actions/upload-artifact@v4
-      with:
-        name: generated-video
-        path: video_*.mp4
+        ISSUE_BODY=$(gh issue view ${{ github.event.issue.number }} --json body -q '.body')
+        PROMPT=$(echo "$ISSUE_BODY" | grep -i "Prompt:" | sed 's/Prompt://i' | head -1 | xargs)
+        RESOLUTION=$(echo "$ISSUE_BODY" | grep -i "Resolução:" | sed 's/Resolução://i' | head -1 | xargs)
+        RESOLUTION=${RESOLUTION:-480x360}
         
-    - name: Create Release
+        echo "prompt=$PROMPT" >> $GITHUB_OUTPUT
+        echo "resolution=$RESOLUTION" >> $GITHUB_OUTPUT
+        
+    - name: Generate Video
+      env:
+        PROMPT: ${{ steps.extract.outputs.prompt }}
+        RESOLUTION: ${{ steps.extract.outputs.resolution }}
+      run: |
+        python3 generate_video_workflow.py
+        
+    - name: Upload Video as Release Asset
       uses: softprops/action-gh-release@v2
       with:
         files: video_*.mp4
-        generate_release_notes: true
-        tag_name: video-${{ github.run_number }}
+        tag_name: video-${{ github.run_number }}-${{ steps.extract.outputs.prompt | truncate(30) }}
+        name: Video ${{ github.run_number }}
+        body: |
+          ## 🎥 Video Generated
+          **Prompt:** ${{ steps.extract.outputs.prompt }}
+          **Resolution:** ${{ steps.extract.outputs.resolution }}
+          
+          Download the video below!
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         
-    - name: Comment Issue
-      if: success()
+    - name: Comment Issue - Success
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        VIDEO_URL=$(gh release view video-${{ github.run_number }} --json url -q '.url' 2>/dev/null || echo "Release created")
-        gh issue comment ${{ github.event.issue.number }} -b "
-        ## 🎥 Vídeo Gerado!
-        
-        **Status:** ✅ Concluído
-        **Prompt:** ${INPUT_PROMPT:-Prompt não especificado}
-        
-        ### 📥 Download
-        Vídeo gerado automaticamente! [Ver no GitHub Releases](https://github.com/${{ github.repository }}/releases)
-        
-        ---
-        _Gerado automaticamente pelo OpenClaw_🤖
-        "
+        RELEASE_URL="https://github.com/codenameraziel/video-gen/releases/tag/video-${{ github.run_number }}-${{ steps.extract.outputs.prompt | truncate(30) }}"
+        curl -s -X POST \
+          -H "Authorization: Bearer $GH_TOKEN" \
+          -H "Accept: application/vnd.github+json" \
+          -d "{\"body\":\"## 🎥\\n\\nVídeo gerado com sucesso!\\n\\n**Prompt:** ${{ steps.extract.outputs.prompt }}\\n\\n[📥 Download]($RELEASE_URL)\\n\\n---\\n_Auto-gerado pelo OpenClaw_🤖\"}" \
+          https://api.github.com/repos/codenameraziel/video-gen/issues/${{ github.event.issue.number }}/comments
